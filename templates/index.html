@@ -1,0 +1,139 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Personal Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header class="hero">
+        <div class="hero-inner">
+            <h1>Your personal assistant</h1>
+            <p>Ask a question, or paste a long email and get the short version.</p>
+        </div>
+    </header>
+
+    <main class="card">
+
+        <div class="tabs" role="tablist">
+            <button class="tab active" id="tab-ask" role="tab" aria-selected="true" aria-controls="panel-ask">Ask a question</button>
+            <button class="tab" id="tab-email" role="tab" aria-selected="false" aria-controls="panel-email">Summarize an email</button>
+        </div>
+
+        <!-- Ask panel -->
+        <section class="panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask">
+            <form id="askForm" class="ask-row">
+                <input type="text" name="question" placeholder="Ask anything..." required autocomplete="off">
+                <button type="submit" class="primary">Ask</button>
+            </form>
+
+            <div class="status" id="ans-loading" hidden>
+                <span class="spinner"></span> Thinking...
+            </div>
+
+            <div class="result">
+                <p id="answer" class="result-text empty">Your answer will appear here.</p>
+                <button type="button" class="copy" data-target="answer" hidden>Copy</button>
+            </div>
+        </section>
+
+        <!-- Email panel -->
+        <section class="panel" id="panel-email" role="tabpanel" aria-labelledby="tab-email" hidden>
+            <form id="emailForm">
+                <textarea name="email" rows="8" placeholder="Paste your email here..." required></textarea>
+                <div class="form-actions">
+                    <button type="submit" class="primary">Summarize</button>
+                </div>
+            </form>
+
+            <div class="status" id="summary-loading" hidden>
+                <span class="spinner"></span> Summarizing...
+            </div>
+
+            <div class="result">
+                <p id="summary" class="result-text empty">Your summary will appear here.</p>
+                <button type="button" class="copy" data-target="summary" hidden>Copy</button>
+            </div>
+        </section>
+
+    </main>
+
+<script>
+    // ---------- Tabs ----------
+    const tabs = document.querySelectorAll(".tab");
+    tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+            tabs.forEach((t) => {
+                const active = t === tab;
+                t.classList.toggle("active", active);
+                t.setAttribute("aria-selected", active);
+                document.getElementById(t.getAttribute("aria-controls")).hidden = !active;
+            });
+        });
+    });
+
+    // ---------- Form handling (same routes as main.py) ----------
+    function setupForm(formId, url, loadingId, outputId) {
+        const form = document.getElementById(formId);
+        const loading = document.getElementById(loadingId);
+        const output = document.getElementById(outputId);
+        const button = form.querySelector("button[type=submit]");
+        const copyBtn = output.parentElement.querySelector(".copy");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const formData = new FormData(form);
+
+            loading.hidden = false;
+            button.disabled = true;
+            copyBtn.hidden = true;
+            output.classList.remove("empty", "error");
+            output.textContent = "";
+
+            try {
+                const res = await fetch(url, { method: "POST", body: formData });
+                const data = await res.json();
+                output.textContent = data.response;
+
+                if (res.ok) {
+                    copyBtn.hidden = false;
+                } else {
+                    output.classList.add("error");
+                }
+            } catch (err) {
+                output.textContent = "Could not reach the server. Make sure the app is running, then try again.";
+                output.classList.add("error");
+            } finally {
+                loading.hidden = true;
+                button.disabled = false;
+            }
+        });
+    }
+
+    setupForm("askForm", "/ask", "ans-loading", "answer");
+    setupForm("emailForm", "/summarize", "summary-loading", "summary");
+
+    // ---------- Copy buttons ----------
+    document.querySelectorAll(".copy").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const text = document.getElementById(btn.dataset.target).textContent;
+            try {
+                await navigator.clipboard.writeText(text);
+                btn.textContent = "Copied";
+                setTimeout(() => (btn.textContent = "Copy"), 1500);
+            } catch (err) {
+                btn.textContent = "Copy failed";
+                setTimeout(() => (btn.textContent = "Copy"), 1500);
+            }
+        });
+    });
+</script>
+
+</body>
+</html>
